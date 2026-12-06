@@ -34,7 +34,7 @@ class KCAuth:
             "client_id": self.client_id
         }
 
-        r = requests.post(self.getOrRequestTokenEndPoint(), **self.buildTokenRequestKwargs(payload))
+        r = requests.post(self.getOrRequestTokenEndPoint(), **self.buildTokenRequestKwargs(payload), verify=self.verify)
         if (r.status_code != 200):
             print("Some error occured, http code: " + str(r.status_code))
             print(r.text)
@@ -130,7 +130,7 @@ class KCAuth:
             "redirect_uri": self.redirect_uri
         }
 
-        r = requests.post(self.getOrRequestTokenEndPoint(), **self.buildTokenRequestKwargs(payload))
+        r = requests.post(self.getOrRequestTokenEndPoint(), **self.buildTokenRequestKwargs(payload), verify=self.verify)
         if (r.status_code != 200):
             print("Some error occured while exchanging the authorization code, http code: " + str(r.status_code))
             print(r.text)
@@ -166,7 +166,7 @@ class KCAuth:
         if(self.openid_configuration is None):
             wellKnownUrl = self.keycloak_realm_url + '.well-known/openid-configuration'
             print("Requesting .well-known openid-configuration: " + wellKnownUrl)
-            self.openid_configuration = requests.get(wellKnownUrl).json()
+            self.openid_configuration = requests.get(wellKnownUrl, verify=self.verify).json()
         return self.openid_configuration
 
 
@@ -178,7 +178,7 @@ class KCAuth:
             authorization_endpoint = self.getOpenidConfiguration()["authorization_endpoint"]+"?client_id="+urllib.parse.quote(self.client_id, safe='')+"&response_type=code&scope=openid&redirect_uri="+urllib.parse.quote(self.redirect_uri, safe='')+"&state="+self.state
             print("Authorization endpoint: " + authorization_endpoint)
             self.authorization_endpoint = authorization_endpoint
-        
+
         return self.authorization_endpoint
 
 
@@ -199,18 +199,19 @@ class KCAuth:
     def getUserInfo(self, token):
         userinfo_endpoint = self.getOpenidConfiguration()["userinfo_endpoint"]
         print("Requesting userinfo_endpoint: " + userinfo_endpoint)
-        r = requests.get(userinfo_endpoint, headers={'Authorization': 'Bearer '+token})
+        r = requests.get(userinfo_endpoint, headers={'Authorization': 'Bearer '+token}, verify=self.verify)
         print (r)
         print(r.json())
         return r.json()["groups"]
 
-    
+
     def __init__(self, configKcFile):
         with open(configKcFile) as f:
             data = json.load(f)
 
         self.datastore_filename = ".kc." + configKcFile.replace(".json", ".tokens")
         self.auth_server_url = data["auth-server-url"]
+        self.verify = data["verify"]
         if(self.auth_server_url.endswith("/")):
             print("!!!!!!!! auth-server-url should not end with '/', this script will likely fail !!!!!!!!!")
         self.realm = data["realm"]
@@ -243,4 +244,4 @@ if __name__ == '__main__':
     userInfo = kcauth.getUserInfo(accessToken)
     print("\nYour group info:")
     print(userInfo)
-    
+ 
